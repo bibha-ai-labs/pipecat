@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: BSD 2-Clause License
 #
 
-"""Dograh LLM Service implementation using OpenAI-compatible interface."""
+"""Peachdesk LLM Service implementation using OpenAI-compatible interface."""
 
 from loguru import logger
 from openai import AsyncStream
@@ -17,15 +17,15 @@ from pipecat.services.openai.base_llm import OpenAILLMInvocationParams, OpenAILL
 from pipecat.services.openai.llm import OpenAILLMService
 
 
-class DograhLLMService(OpenAILLMService):
-    """A unified LLM service using Dograh's API with OpenAI-compatible interface.
+class PeachdeskLLMService(OpenAILLMService):
+    """A unified LLM service using Peachdesk's API with OpenAI-compatible interface.
 
-    This service extends OpenAILLMService to connect to Dograh's unified API endpoint
+    This service extends OpenAILLMService to connect to Peachdesk's unified API endpoint
     while maintaining full compatibility with OpenAI's interface. The actual LLM provider
-    (OpenAI, Groq, Google, etc.) is determined by the Dograh backend configuration.
+    (OpenAI, Groq, Google, etc.) is determined by the Peachdesk backend configuration.
     """
 
-    # The Dograh unified endpoint routes to multiple providers, not all of which
+    # The Peachdesk unified endpoint routes to multiple providers, not all of which
     # accept the "developer" message role. Disable it so the adapter converts
     # "developer" messages to "user" messages before sending.
     supports_developer_role = False
@@ -34,15 +34,16 @@ class DograhLLMService(OpenAILLMService):
         self,
         *,
         api_key: str,
-        base_url: str = "https://services.dograh.com/api/v1/llm",
+        base_url: str = "http://localhost:8000/api/v1/mps/llm/v1",
         settings: OpenAILLMSettings | None = None,
         **kwargs,
     ):
-        """Initialize Dograh LLM service.
+        """Initialize Peachdesk LLM service.
 
         Args:
-            api_key: The Dograh API key for authentication.
-            base_url: The base URL for Dograh API. Defaults to "https://services.dograh.com/api/v1/llm".
+            api_key: The Peachdesk API key for authentication.
+            base_url: The base URL for the self-hosted Peachdesk LLM proxy.
+                Defaults to "http://localhost:8000/api/v1/mps/llm/v1".
             settings: LLM settings including model, temperature, etc.
             **kwargs: Additional keyword arguments passed to OpenAILLMService.
         """
@@ -54,7 +55,7 @@ class DograhLLMService(OpenAILLMService):
         self._start_metadata = None
 
     def create_client(self, api_key=None, base_url=None, **kwargs):
-        """Create OpenAI-compatible client for Dograh API endpoint.
+        """Create OpenAI-compatible client for the Peachdesk LLM proxy endpoint.
 
         Args:
             api_key: API key for authentication. If None, uses instance api_key.
@@ -62,9 +63,9 @@ class DograhLLMService(OpenAILLMService):
             **kwargs: Additional arguments passed to the client constructor.
 
         Returns:
-            An OpenAI-compatible client configured for Dograh's API.
+            An OpenAI-compatible client configured for Peachdesk's API.
         """
-        logger.debug(f"Creating Dograh LLM client with base URL: {base_url or self._base_url}")
+        logger.debug(f"Creating Peachdesk LLM client with base URL: {base_url or self._base_url}")
         return super().create_client(api_key, base_url, **kwargs)
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
@@ -104,7 +105,7 @@ class DograhLLMService(OpenAILLMService):
     async def get_chat_completions(
         self, context: LLMContext
     ) -> AsyncStream[ChatCompletionChunk] | None:
-        """Override to handle Dograh-specific quota errors.
+        """Override to handle Peachdesk-specific quota errors.
 
         Args:
             context: Context to use for the chat completion.
@@ -122,7 +123,7 @@ class DograhLLMService(OpenAILLMService):
             error_str = str(e)
             if "quota_exceeded" in error_str and "403" in error_str:
                 # Extract the meaningful error message
-                error_msg = "Dograh Service quota exceeded"
+                error_msg = "Peachdesk Service quota exceeded"
 
                 # Push a fatal error frame to trigger pipeline shutdown
                 await self.push_frame(
